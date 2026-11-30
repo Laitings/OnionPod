@@ -314,10 +314,27 @@ function* playableEntries(channel, base, now) {
   }
 }
 
+// Reads itunes:duration, which feeds write as seconds, MM:SS, or HH:MM:SS. Unknown lengths are 0.
+export function parseDuration(value) {
+  const parts = String(value ?? '').trim().split(':');
+  if (parts.length > 3 || !parts.every(part => /^\d+(\.\d+)?$/.test(part))) return 0;
+  const seconds = Math.round(parts.reduce((total, part) => total * 60 + Number(part), 0));
+  return seconds > 0 && seconds < 100 * 3600 ? seconds : 0;
+}
+
+// A compact length for episode rows, such as 45 min or 1 h 5 min.
+export function durationLabel(seconds) {
+  if (!(seconds > 0)) return '';
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return minutes + ' min';
+  return Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + minutes % 60 + ' min' : '');
+}
+
 function feedEpisode({ id, item, audio, published }, feed, show, artwork) {
+  const duration = parseDuration(text(item, 'duration'));
   return {
     key: JSON.stringify([feed, id]), id, audio, title: text(item, 'title') || 'Untitled episode',
-    feed, show, artwork, date: published || text(item, 'updated')
+    feed, show, artwork, date: published || text(item, 'updated'), ...(duration ? { duration } : {})
   };
 }
 
@@ -441,7 +458,9 @@ export function resumeEpisode(value, key = value?.key) {
   return {
     key, feed, audio, title: clip(value.title, 300) || 'Untitled episode',
     show: clip(value.show, 200) || 'Podcast', artwork: safeLink(value.artwork),
-    date: clip(value.date, 100)
+    date: clip(value.date, 100),
+    ...(Number.isSafeInteger(value.duration) && value.duration > 0 && value.duration < 100 * 3600
+      ? { duration: value.duration } : {})
   };
 }
 

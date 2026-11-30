@@ -235,3 +235,19 @@ test('Settings keep offered choices and fall back to defaults for anything else'
     { skipBack: 10, skipForward: 45, disconnectRewind: 0, callRewind: 5 });
   assert.deepEqual(readSettings({ skipBack: -15, skipForward: null, disconnectRewind: 'x' }), defaultSettings);
 });
+
+test('Episode durations are read from itunes:duration in every common form', async () => {
+  const { parseDuration, durationLabel } = await import('../web/model.js');
+  assert.equal(parseDuration('3600'), 3600);
+  assert.equal(parseDuration('45:30'), 2730);
+  assert.equal(parseDuration('1:05:00'), 3900);
+  assert.equal(parseDuration(' 00:59 '), 59);
+  for (const bad of ['', 'soon', '-5', '1:2:3:4', '0', undefined]) assert.equal(parseDuration(bad), 0);
+  assert.equal(durationLabel(2730), '46 min');
+  assert.equal(durationLabel(3900), '1 h 5 min');
+  assert.equal(durationLabel(7200), '2 h');
+  assert.equal(durationLabel(20), '1 min');
+  assert.equal(durationLabel(0), '');
+  assert.equal(resumeEpisode({ key: JSON.stringify(['https://example.com/f.xml', 'a']), feed: 'https://example.com/f.xml',
+    audio: 'https://example.com/a.mp3', duration: 1800 }).duration, 1800);
+});

@@ -1,4 +1,4 @@
-import { catalog, categories, podcastCategory, directoryShows, chartIds, rankedShows, mergeShows, unfollowedShows, showTerms, searchKeywords, rankSimilar, httpsUrl, parseFeed, readArtwork, readFeedEpisodes, episodeInboxUpdate, inboxNewestFirst, enqueue, episodeFeed, recentProgress, savedPosition, filterEpisodes, queueItems, resumeEpisode, time, readSettings, settingChoices } from './model.js';
+import { catalog, categories, podcastCategory, directoryShows, chartIds, rankedShows, mergeShows, unfollowedShows, showTerms, searchKeywords, rankSimilar, httpsUrl, parseFeed, readArtwork, readFeedEpisodes, episodeInboxUpdate, inboxNewestFirst, enqueue, episodeFeed, recentProgress, savedPosition, filterEpisodes, queueItems, resumeEpisode, time, durationLabel, readSettings, settingChoices } from './model.js';
 import { createSync } from './sync.js';
 
 const $ = selector => document.querySelector(selector);
@@ -1070,7 +1070,8 @@ function insertList(target, episodes, context) {
     if (context !== 'feed') info.append(artwork(episode, 'mini-cover', true));
     const date = new Date(episode.date);
     const progress = state.progress[episode.key] >= 1 ? state.progress[episode.key] : 0;
-    const meta = [context !== 'feed' ? episode.show : '', !Number.isNaN(date.valueOf()) ? date.toLocaleDateString() : '', progress ? 'Resume at ' + time(progress) : ''];
+    const meta = [context !== 'feed' ? episode.show : '', !Number.isNaN(date.valueOf()) ? date.toLocaleDateString() : '',
+      durationLabel(episode.duration), progress ? 'Resume at ' + time(progress) : ''];
     if (context === 'downloads') meta.push({ pending: 'Downloading', ready: 'Available offline', failed: 'Download failed' }[episode.downloadState] ?? 'Checking download');
     const details = el('small', '', meta.filter(Boolean).join(' · '));
     if (listened) details.prepend(el('span', 'listened-mark', '✓ Listened'), ' · ');
@@ -1089,8 +1090,8 @@ function insertList(target, episodes, context) {
       if (selected) {
         state.favorites = state.favorites.filter(item => item.key !== episode.key);
       } else {
-        const { key, id, feed, audio, title, show, artwork, date } = episode;
-        state.favorites = [{ key, id, feed, audio, title, show, artwork, date }, ...state.favorites];
+        const { key, id, feed, audio, title, show, artwork, date, duration } = episode;
+        state.favorites = [{ key, id, feed, audio, title, show, artwork, date, duration }, ...state.favorites];
       }
       save();
       if (context === 'favorites' && selected) {
@@ -1605,6 +1606,18 @@ function markShowOpened(show) {
   return observeFollowedEpisodes(show.url, show.episodes, true);
 }
 
+// Episodes saved before lengths were read, or received through sync, pick theirs up from the feed.
+function fillDurations(episodes) {
+  const durations = new Map(episodes.filter(episode => episode.duration).map(episode => [episode.key, episode.duration]));
+  let changed = false;
+  for (const episode of [...state.inbox, ...state.favorites]) {
+    if (episode.duration || !durations.has(episode.key)) continue;
+    episode.duration = durations.get(episode.key);
+    changed = true;
+  }
+  return changed;
+}
+
 async function refreshFollowedFeeds() {
   if (checkingFollows || document.hidden || !navigator.onLine) return;
   const due = state.follows.filter(show => (feedCheckAfter.get(show.url) ?? 0) <= Date.now());
@@ -1622,7 +1635,12 @@ async function refreshFollowedFeeds() {
         const data = await requestSource(url);
         if (!state.follows.includes(follow) || state.episodeActivity[url] !== previous) continue;
         const length = state.inbox.length;
-        if (observeFollowedEpisodes(url, readFeedEpisodes(data.body, data.url, url))) {
+        const episodes = readFeedEpisodes(data.body, data.url, url);
+        if (fillDurations(episodes)) {
+          inboxChanged = true;
+          save();
+        }
+        if (observeFollowedEpisodes(url, episodes)) {
           inboxChanged ||= state.inbox.length !== length;
           save();
           updateEpisodeBadges();
