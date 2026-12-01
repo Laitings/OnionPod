@@ -655,7 +655,7 @@ function settingsPage() {
       'When Bluetooth or wired audio drops and playback pauses.');
     row(playback, 'Rewind after a call', choice('callRewind'), 'Phone and internet calls.');
     const alerts = section('Notifications');
-    row(alerts, 'New episode alerts', notificationButton(), 'Checks followed podcasts every few hours.');
+    row(alerts, 'New episode alerts', notificationButton(), 'Checks every few hours. Turn alerts on for each podcast on its page.');
   }
   const syncing = section('Sync');
   const { message } = sync.status();
@@ -671,7 +671,7 @@ function settingsPage() {
 
 function shareFollows() {
   if (!native) return;
-  const items = state.follows.map(({ url, title }) => ({ url, title }));
+  const items = state.follows.filter(({ url }) => state.showSettings[url]?.notify).map(({ url, title }) => ({ url, title }));
   const signature = JSON.stringify(items);
   if (signature === followSignature) return;
   followSignature = signature;
@@ -695,7 +695,19 @@ async function applyRate(rate) {
   } catch (error) { notice(error.message); }
 }
 
-function showPlayback(feed) {
+// Only podcasts with alerts switched on are checked for new episodes.
+async function setShowAlerts(feed, on) {
+  changeShowSetting(feed, 'notify', on || undefined);
+  shareFollows();
+  if (!on || notifications) return notice(on ? 'You will be told about new episodes of this podcast.' : 'Alerts off for this podcast.');
+  try {
+    notifications = await android('notifications', { enabled: true });
+    notice(notifications ? 'You will be told about new episodes of this podcast. Checks run every few hours.'
+      : 'Allow notifications for OnionPod in Android settings to get alerts.');
+  } catch (error) { notice(error.message); }
+}
+
+function showPlayback(feed, following) {
   const panel = el('div', 'show-playback');
   const choose = (label, options, current, change) => {
     const wrapper = el('label', '', label);
@@ -718,6 +730,10 @@ function showPlayback(feed) {
   choose('Skip intro', [['0', 'Off'], ['15', '15 s'], ['30', '30 s'], ['45', '45 s'], ['60', '1 min'],
     ['90', '1.5 min'], ['120', '2 min'], ['180', '3 min']], String(introFor(feed)),
   value => changeShowSetting(feed, 'intro', Number(value) || undefined));
+  if (native && following) {
+    choose('New episode alerts', [['', 'Off'], ['on', 'On']], state.showSettings[feed]?.notify ? 'on' : '',
+      value => setShowAlerts(feed, Boolean(value)));
+  }
   return panel;
 }
 
@@ -1356,7 +1372,7 @@ function render() {
       about.append(heading, text);
       content.append(about);
     }
-    content.append(showPlayback(show.url));
+    content.append(showPlayback(show.url, following));
     const heard = show.episodes.filter(episode => isListened(episode.key)).length;
     const header = el('div', 'section-head episodes-head');
     const count = heard ? show.episodes.length + ' · ' + heard + ' listened' : String(show.episodes.length);

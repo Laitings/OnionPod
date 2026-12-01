@@ -43,8 +43,19 @@ final class NewEpisodes {
 
     static boolean enabled(Context context) { return prefs(context).getBoolean("enabled", false); }
 
-    static void setFollows(Context context, JSONArray follows) {
-        prefs(context).edit().putString("follows", follows.toString()).apply();
+    /** Stores the podcasts with alerts on. A podcast switched off forgets its episodes, so switching it back on starts a new baseline. */
+    static void setFollows(Context context, JSONArray follows) throws JSONException {
+        SharedPreferences prefs = prefs(context);
+        Set<String> feeds = new HashSet<>();
+        for (int i = 0; i < follows.length(); i++) feeds.add(follows.getJSONObject(i).getString("url"));
+        SharedPreferences.Editor edit = prefs.edit().putString("follows", follows.toString());
+        for (String key : prefs.getAll().keySet()) {
+            int split = key.indexOf(':');
+            String prefix = split < 0 ? "" : key.substring(0, split + 1);
+            if ((prefix.equals("seen:") || prefix.equals("tag:") || prefix.equals("modified:"))
+                    && !feeds.contains(key.substring(split + 1))) edit.remove(key);
+        }
+        edit.apply();
     }
 
     static void setEnabled(Context context, boolean enabled) {
