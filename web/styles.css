@@ -283,7 +283,9 @@ dialog form{display:grid;gap:12px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .bookmark-group{display:grid;gap:6px;margin-bottom:18px}
-.bookmark-group>header{display:grid;gap:2px;min-width:0;padding:0 2px}
+.bookmark-group>header{display:flex;align-items:center;gap:12px;min-width:0;padding:0 2px}
+.bookmark-group>header>div{display:grid;gap:2px;min-width:0}
+.bookmark-group .mini-cover{flex-basis:54px;width:54px;height:54px;border-radius:10px}
 .bookmark-group>header strong{overflow-wrap:anywhere}
 .bookmark-group>header small{color:var(--muted)}
 .bookmark{display:flex;align-items:center;gap:10px;border:1px solid var(--hairline);background:var(--surface);border-radius:15px;padding:6px 8px 6px 14px}

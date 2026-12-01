@@ -587,6 +587,7 @@ function bookmarkCurrent() {
   }
   state.bookmarks = next;
   if (save()) notice('Bookmarked at ' + time(moment) + '.');
+  if (state.page === 'bookmarks') render();
 }
 
 async function playBookmark(bookmark) {
@@ -606,7 +607,9 @@ function bookmarksPage() {
   for (const group of groupBookmarks(state.bookmarks)) {
     const section = el('section', 'bookmark-group');
     const header = el('header');
-    header.append(el('strong', '', group.episode.title), el('small', '', group.episode.show));
+    const names = el('div');
+    names.append(el('strong', '', group.episode.title), el('small', '', group.episode.show));
+    header.append(artwork(group.episode, 'mini-cover', true), names);
     section.append(header);
     for (const bookmark of group.bookmarks) {
       const row = el('div', 'bookmark');
@@ -1703,7 +1706,7 @@ function markShowOpened(show) {
 function fillDurations(episodes) {
   const durations = new Map(episodes.filter(episode => episode.duration).map(episode => [episode.key, episode.duration]));
   let changed = false;
-  for (const episode of [...state.inbox, ...state.favorites]) {
+  for (const episode of [...state.inbox, ...state.favorites, ...(state.current ? [state.current] : [])]) {
     if (episode.duration || !durations.has(episode.key)) continue;
     episode.duration = durations.get(episode.key);
     changed = true;
@@ -1732,6 +1735,7 @@ async function refreshFollowedFeeds() {
         if (fillDurations(episodes)) {
           inboxChanged = true;
           save();
+          player();
         }
         if (observeFollowedEpisodes(url, episodes)) {
           inboxChanged ||= state.inbox.length !== length;
@@ -1903,9 +1907,12 @@ function player() {
   $('#toggle').disabled = !current;
   $('#rewind').disabled = $('#forward').disabled = $('#seek').disabled = !duration;
   $('#bookmark').disabled = !current || !duration;
+  // A restored episode has no loaded audio yet, so its last known length stands in until it plays.
+  if (duration && current && current.duration !== Math.round(duration)) current.duration = Math.round(duration);
+  const length = duration || current?.duration || 0;
   $('#elapsed').textContent = time(position);
-  $('#duration').textContent = time(duration);
-  $('#seek').max = Math.floor(duration) || 0;
+  $('#duration').textContent = time(length);
+  $('#seek').max = Math.floor(length) || 0;
   if (!$('#seek').matches(':active')) $('#seek').value = Math.floor(position);
   paintRange($('#seek'));
   $('#seek').setAttribute('aria-valuetext', time(position));
