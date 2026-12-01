@@ -530,3 +530,43 @@ export function readSettings(value) {
   }
   return settings;
 }
+
+export const bookmarkLimit = 500;
+
+// A bookmark is a moment in an episode, kept with enough of the episode to play it again.
+export function readBookmarks(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const bookmarks = [];
+  for (const item of value) {
+    const episode = resumeEpisode(item?.episode);
+    const position = Math.floor(Number(item?.position));
+    if (!episode || !Number.isFinite(position) || position < 0 || position > 100 * 3600) continue;
+    const id = typeof item.id === 'string' ? item.id.slice(0, 64) : '';
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    bookmarks.push({ id, position, at: Number.isFinite(item.at) ? item.at : 0, episode });
+  }
+  return bookmarks.slice(0, bookmarkLimit);
+}
+
+// Adds a bookmark at the front. A second bookmark within a second of one already there is ignored.
+export function addBookmark(bookmarks, episode, position, id, at) {
+  const saved = resumeEpisode(episode);
+  const second = Math.floor(position);
+  if (!saved || !(second >= 0) || !id) return null;
+  if (bookmarks.some(item => item.episode.key === saved.key && Math.abs(item.position - second) < 1)) return null;
+  return [{ id, position: second, at, episode: saved }, ...bookmarks].slice(0, bookmarkLimit);
+}
+
+// Groups bookmarks by episode, the episode bookmarked most recently first and each episode's moments in order.
+export function groupBookmarks(bookmarks) {
+  const groups = new Map();
+  for (const bookmark of [...bookmarks].sort((a, b) => b.at - a.at)) {
+    const group = groups.get(bookmark.episode.key) ?? { episode: bookmark.episode, bookmarks: [] };
+    group.bookmarks.push(bookmark);
+    groups.set(bookmark.episode.key, group);
+  }
+  for (const group of groups.values()) group.bookmarks.sort((a, b) => a.position - b.position);
+  return [...groups.values()];
+}

@@ -35,6 +35,7 @@ final class EpisodeMedia {
             .put("artwork", clipped(data.optString("artwork"), 2048)).put("date", clipped(data.optString("date"), 100));
         long duration = data.optLong("duration", 0);
         if (duration > 0 && duration < 360_000) episode.put("duration", duration);
+        if (data.has("startAt")) episode.put("startAt", Math.max(0, Math.min(360_000, data.getDouble("startAt"))));
         if (data.has("resume")) episode.put("resume", data.getDouble("resume"));
         if (data.has("resumeAt")) episode.put("resumeAt", data.getLong("resumeAt"));
         return episode;

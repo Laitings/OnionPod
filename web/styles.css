@@ -190,8 +190,8 @@ button.card-category:hover{text-decoration:underline;text-underline-offset:3px}
 .timeline input{flex:1;min-width:0}
 .player-tools{justify-self:end;display:flex;align-items:center;gap:10px}
 .volume{display:flex;align-items:center;gap:4px}
-.volume button{display:grid;place-items:center;width:44px;padding:0;border-radius:50%;color:var(--muted)}
-.volume button:hover{background:var(--raised);color:var(--ink)}
+.volume button,.tool-button{display:grid;place-items:center;width:44px;padding:0;border-radius:50%;color:var(--muted)}
+.volume button:hover,.tool-button:not(:disabled):hover{background:var(--raised);color:var(--ink)}
 .volume input{width:88px}
 .speed{position:relative;display:flex}
 .speed select{appearance:none;-webkit-appearance:none;field-sizing:content;min-height:36px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);padding:0 27px 0 13px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;text-align-last:center}
@@ -281,3 +281,16 @@ dialog form{display:grid;gap:12px}
  .volume{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.bookmark-group{display:grid;gap:6px;margin-bottom:18px}
+.bookmark-group>header{display:flex;align-items:center;gap:12px;min-width:0;padding:0 2px}
+.bookmark-names{display:grid;gap:2px;min-width:0;flex:1 1 auto}
+.bookmark-group>header .outline{flex:0 0 auto;min-height:40px;padding:0 13px}
+.bookmarks{overflow-x:clip}
+.bookmark-group .mini-cover{flex-basis:54px;width:54px;height:54px;border-radius:10px}
+.bookmark-group>header strong{overflow-wrap:anywhere}
+.bookmark-group>header small{color:var(--muted)}
+.bookmark{display:flex;align-items:center;gap:10px;border:1px solid var(--hairline);background:var(--surface);border-radius:15px;padding:6px 8px 6px 14px}
+.bookmark-jump{flex:1 1 auto;display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;min-width:0;padding:0;border-radius:11px;font-variant-numeric:tabular-nums}
+.bookmark-jump b{color:var(--accent);font-size:17px}
+.bookmark-jump small{color:var(--muted);font-weight:500}

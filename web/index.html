@@ -43,6 +43,7 @@
     <symbol id="i-notes" viewBox="0 0 24 24"><path d="M6 3.5h9l3 3v14H6zM9 10h6M9 13.5h6M9 17h4"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 4.5h11v15l-5.5-3.8-5.5 3.8z"/></symbol>
     <symbol id="i-sync" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 12-3l2 2m0-5v5h-5M19 14a7 7 0 0 1-12 3l-2-2m0 5v-5h5"/></symbol>
   </svg>
   <aside class="sidebar">
@@ -53,6 +54,7 @@
       <button data-page="library"><svg class="icon" aria-hidden="true"><use href="#i-library"></use></svg> Library</button>
       <button data-page="inbox"><svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg> Inbox <small id="inbox-count"></small></button>
       <button data-page="queue"><svg class="icon" aria-hidden="true"><use href="#i-queue"></use></svg> Queue <small id="queue-count"></small></button>
+      <button data-page="bookmarks"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg> Bookmarks</button>
       <button data-page="downloads" hidden><svg class="icon" aria-hidden="true"><use href="#i-downloads"></use></svg> Downloads</button>
     </nav>
     <div class="sidebar-bottom"><span></span> OnionPod <small>v0.1</small></div>
@@ -79,6 +81,7 @@
       </div>
     </div>
     <div class="player-tools">
+      <button id="bookmark" class="tool-button" type="button" aria-label="Bookmark this moment" title="Bookmark this moment" disabled><svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg></button>
       <div id="volume-control" class="volume">
         <button id="mute" type="button" aria-label="Mute" aria-pressed="false" title="Mute"><svg class="icon" aria-hidden="true"><use href="#i-volume"></use></svg></button>
         <input id="volume" aria-label="Volume" type="range" min="0" max="1" step="0.01" value="1">
