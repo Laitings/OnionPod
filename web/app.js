@@ -598,6 +598,41 @@ async function playBookmark(bookmark) {
   } else await start(episode, false, moment);
 }
 
+function slideOut(row, delay = 0) {
+  return row.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(105%)', opacity: 0 }],
+    { duration: 300, delay, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).finished.catch(() => {});
+}
+
+// Takes bookmarks away and lets what is left glide up into the gap.
+function removeBookmarks(ids) {
+  const before = new Map([...document.querySelectorAll('[data-glide]')].map(item => [item.dataset.glide, item.getBoundingClientRect()]));
+  state.bookmarks = state.bookmarks.filter(item => !ids.has(item.id));
+  save();
+  render();
+  if (!reducedMotion.matches) {
+    glide(new Map([...document.querySelectorAll('[data-glide]')].map(item => [item, before.get(item.dataset.glide)])), '[data-glide]');
+  }
+}
+
+// The first press arms the button, so one stray tap cannot delete a group of bookmarks.
+function armedButton(label, armedLabel, action) {
+  let timer;
+  const control = button(label, () => {
+    if (control.dataset.armed === undefined) {
+      control.dataset.armed = '';
+      control.textContent = armedLabel;
+      timer = setTimeout(() => {
+        delete control.dataset.armed;
+        control.textContent = label;
+      }, 4000);
+      return;
+    }
+    clearTimeout(timer);
+    action();
+  });
+  return control;
+}
+
 function bookmarksPage() {
   const page = el('div', 'bookmarks');
   if (!state.bookmarks.length) {
@@ -609,19 +644,32 @@ function bookmarksPage() {
     const header = el('header');
     const names = el('div');
     names.append(el('strong', '', group.episode.title), el('small', '', group.episode.show));
-    header.append(artwork(group.episode, 'mini-cover', true), names);
+    header.dataset.glide = 'episode:' + group.episode.key;
+    const clear = armedButton('Delete all', 'Confirm', async () => {
+      if (section.dataset.leaving !== undefined) return;
+      section.dataset.leaving = '';
+      clear.disabled = true;
+      if (!reducedMotion.matches) {
+        await Promise.all([...section.querySelectorAll('.bookmark')].slice(0, 8).map((row, index) => slideOut(row, index * 70)));
+      }
+      removeBookmarks(new Set(group.bookmarks.map(item => item.id)));
+      ($('.bookmark-jump') ?? $('[data-page=bookmarks]')).focus();
+    });
+    clear.setAttribute('aria-label', 'Delete all bookmarks in ' + group.episode.title);
+    header.append(artwork(group.episode, 'mini-cover', true), names, clear);
     section.append(header);
     for (const bookmark of group.bookmarks) {
       const row = el('div', 'bookmark');
+      row.dataset.glide = bookmark.id;
       const jump = button('', () => playBookmark(bookmark), 'bookmark-jump');
       jump.append(el('b', '', time(bookmark.position)), el('small', '', 'Saved ' + new Date(bookmark.at).toLocaleDateString()));
       jump.setAttribute('aria-label', 'Play ' + group.episode.title + ' from ' + time(bookmark.position));
-      const remove = button('', () => {
-        const rows = [...document.querySelectorAll('.bookmark-jump')];
-        const index = rows.indexOf(jump);
-        state.bookmarks = state.bookmarks.filter(item => item.id !== bookmark.id);
-        save();
-        render();
+      const remove = button('', async () => {
+        if (row.dataset.leaving !== undefined) return;
+        row.dataset.leaving = '';
+        const index = [...document.querySelectorAll('.bookmark-jump')].indexOf(jump);
+        if (!reducedMotion.matches) await slideOut(row);
+        removeBookmarks(new Set([bookmark.id]));
         const left = document.querySelectorAll('.bookmark-jump');
         (left[Math.min(index, left.length - 1)] ?? $('#app-back'))?.focus();
       }, 'outline episode-icon');

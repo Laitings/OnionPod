@@ -284,7 +284,9 @@ dialog form{display:grid;gap:12px}
 
 .bookmark-group{display:grid;gap:6px;margin-bottom:18px}
 .bookmark-group>header{display:flex;align-items:center;gap:12px;min-width:0;padding:0 2px}
-.bookmark-group>header>div{display:grid;gap:2px;min-width:0}
+.bookmark-group>header>div{display:grid;gap:2px;min-width:0;flex:1 1 auto}
+.bookmark-group>header .outline{flex:0 0 auto;min-height:40px;padding:0 13px}
+.bookmarks{overflow-x:clip}
 .bookmark-group .mini-cover{flex-basis:54px;width:54px;height:54px;border-radius:10px}
 .bookmark-group>header strong{overflow-wrap:anywhere}
 .bookmark-group>header small{color:var(--muted)}
