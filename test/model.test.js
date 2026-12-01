@@ -251,3 +251,20 @@ test('Episode durations are read from itunes:duration in every common form', asy
   assert.equal(resumeEpisode({ key: JSON.stringify(['https://example.com/f.xml', 'a']), feed: 'https://example.com/f.xml',
     audio: 'https://example.com/a.mp3', duration: 1800 }).duration, 1800);
 });
+
+test('Bookmarks keep playable episodes, skip near duplicates, and group by episode', async () => {
+  const { readBookmarks, addBookmark, groupBookmarks } = await import('../web/model.js');
+  const feed = 'https://example.com/f.xml';
+  const episode = id => ({ key: JSON.stringify([feed, id]), feed, audio: 'https://example.com/' + id + '.mp3', title: id, show: 'Show' });
+  let list = addBookmark([], episode('a'), 125.7, 'one', 10);
+  assert.equal(list[0].position, 125);
+  assert.equal(addBookmark(list, episode('a'), 125.2, 'dup', 11), null);
+  list = addBookmark(list, episode('a'), 40, 'two', 20);
+  list = addBookmark(list, episode('b'), 5, 'three', 30);
+  assert.equal(addBookmark(list, { title: 'no key' }, 5, 'x', 1), null);
+  assert.deepEqual(groupBookmarks(list).map(group => [group.episode.title, group.bookmarks.map(item => item.position)]),
+    [['b', [5]], ['a', [40, 125]]]);
+  assert.deepEqual(readBookmarks(JSON.parse(JSON.stringify(list))), list);
+  assert.deepEqual(readBookmarks([{ id: 'x', position: -1, episode: episode('a') }, { id: 'y', position: 3 }, 7, null]), []);
+  assert.deepEqual(readBookmarks('nope'), []);
+});

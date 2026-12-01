@@ -163,10 +163,15 @@ public final class PlaybackService extends MediaSessionService {
     }
 
     private void play(JSONObject episode, float rate) throws Exception {
+        // A bookmark names its own start. The service keeps no copy of that on the media item.
+        boolean bookmarked = episode.has("startAt");
+        long startAt = bookmarked ? (long) (episode.getDouble("startAt") * 1000) : 0;
+        episode.remove("startAt");
         MediaItem item = EpisodeMedia.playable(this, episode);
         long position = PlaybackProgress.chooseResume(this, item.mediaId, episode);
+        if (bookmarked) position = startAt;
         // Starting an episode from the beginning skips the intro chosen for its podcast.
-        if (position < 1000) position = Math.max(position, ShowSettings.introMs(this, episode.getString("feed")));
+        else if (position < 1000) position = Math.max(position, ShowSettings.introMs(this, episode.getString("feed")));
         saveProgress();
         queue.remove(item.mediaId);
         player.setMediaItem(item, position);

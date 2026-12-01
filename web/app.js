@@ -1,4 +1,4 @@
-import { catalog, categories, podcastCategory, directoryShows, chartIds, rankedShows, mergeShows, unfollowedShows, showTerms, searchKeywords, rankSimilar, httpsUrl, parseFeed, readArtwork, readFeedEpisodes, episodeInboxUpdate, inboxNewestFirst, enqueue, episodeFeed, recentProgress, savedPosition, filterEpisodes, queueItems, resumeEpisode, time, durationLabel, readSettings, settingChoices } from './model.js';
+import { catalog, categories, podcastCategory, directoryShows, chartIds, rankedShows, mergeShows, unfollowedShows, showTerms, searchKeywords, rankSimilar, httpsUrl, parseFeed, readArtwork, readFeedEpisodes, episodeInboxUpdate, inboxNewestFirst, enqueue, episodeFeed, recentProgress, savedPosition, filterEpisodes, queueItems, resumeEpisode, time, durationLabel, readSettings, settingChoices, readBookmarks, addBookmark, groupBookmarks } from './model.js';
 import { createSync } from './sync.js';
 
 const $ = selector => document.querySelector(selector);
@@ -18,7 +18,7 @@ const state = {
   showSettings: saved.showSettings ?? {}, oldestFirst: Boolean(saved.oldestFirst), episodeQuery: '',
   downloads: saved.downloads ?? [], current: saved.current ?? null, rate: saved.rate ?? 1,
   volume: Number.isFinite(saved.volume) ? Math.max(0, Math.min(1, saved.volume)) : 1,
-  muted: Boolean(saved.muted), settings: readSettings(saved.settings),
+  muted: Boolean(saved.muted), settings: readSettings(saved.settings), bookmarks: readBookmarks(saved.bookmarks),
   openEpisodeNotes: new Set(),
   page: 'discover', show: null, query: '', results: null, message: '', loading: false
 };
@@ -66,7 +66,7 @@ const initialRoute = { page: 'discover', depth: 0 };
 const tabs = {
   discover: 'Discover', categories: 'Categories', category: 'Categories', show: 'Podcast',
   library: 'Library', favorites: 'Favorites', inbox: 'Inbox', queue: 'Queue', downloads: 'Downloads',
-  settings: 'Settings'
+  settings: 'Settings', bookmarks: 'Bookmarks'
 };
 const coverUrls = new Map(catalog.map(show => [show.url, show.artwork]));
 const coverJobs = new Map();
@@ -140,12 +140,12 @@ function paintInboxCount() {
 }
 
 function save() {
-  const { follows, queue, progress, current, rate, volume, muted, downloads, episodeActivity, episodeDetails, nativeProgressAt, inbox, favorites, hideListened, hideAbout, showSettings, oldestFirst, settings } = state;
+  const { follows, queue, progress, current, rate, volume, muted, downloads, episodeActivity, episodeDetails, nativeProgressAt, inbox, favorites, hideListened, hideAbout, showSettings, oldestFirst, settings, bookmarks } = state;
   publishQueue();
   shareFollows();
   paintInboxCount();
   try {
-    localStorage.setItem(key, JSON.stringify({ follows, queue, progress, current, rate, volume, muted, downloads, episodeActivity, episodeDetails, nativeProgressAt, inbox, favorites, hideListened, hideAbout, showSettings, oldestFirst, settings, syncState: sync.data }));
+    localStorage.setItem(key, JSON.stringify({ follows, queue, progress, current, rate, volume, muted, downloads, episodeActivity, episodeDetails, nativeProgressAt, inbox, favorites, hideListened, hideAbout, showSettings, oldestFirst, settings, bookmarks, syncState: sync.data }));
     return true;
   } catch {
     notice('OnionPod could not save changes on this device.');
@@ -572,6 +572,65 @@ const introFor = feed => state.showSettings[feed]?.intro ?? 0;
 
 function shareShowSettings() {
   if (native) android('show-settings', { defaultRate: state.rate, shows: state.showSettings }).catch(() => {});
+}
+
+function bookmarkCurrent() {
+  const current = state.current;
+  if (!current) return;
+  const moment = Math.floor(position);
+  const id = crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const next = addBookmark(state.bookmarks, { ...current, feed: episodeFeed(current.key) }, moment, id, Date.now());
+  if (!next) {
+    notice(state.bookmarks.some(item => item.episode.key === current.key && Math.abs(item.position - moment) < 1)
+      ? 'This moment is already bookmarked.' : 'This episode cannot be bookmarked.');
+    return;
+  }
+  state.bookmarks = next;
+  if (save()) notice('Bookmarked at ' + time(moment) + '.');
+}
+
+async function playBookmark(bookmark) {
+  const { episode, position: moment } = bookmark;
+  if (episode.key === activeKey && duration) {
+    await seek(moment);
+    if (!playing) await start(episode);
+  } else await start(episode, false, moment);
+}
+
+function bookmarksPage() {
+  const page = el('div', 'bookmarks');
+  if (!state.bookmarks.length) {
+    page.append(el('p', 'empty', 'Tap the bookmark button in the player to save a moment in an episode. It will be listed here.'));
+    return page;
+  }
+  for (const group of groupBookmarks(state.bookmarks)) {
+    const section = el('section', 'bookmark-group');
+    const header = el('header');
+    header.append(el('strong', '', group.episode.title), el('small', '', group.episode.show));
+    section.append(header);
+    for (const bookmark of group.bookmarks) {
+      const row = el('div', 'bookmark');
+      const jump = button('', () => playBookmark(bookmark), 'bookmark-jump');
+      jump.append(el('b', '', time(bookmark.position)), el('small', '', 'Saved ' + new Date(bookmark.at).toLocaleDateString()));
+      jump.setAttribute('aria-label', 'Play ' + group.episode.title + ' from ' + time(bookmark.position));
+      const remove = button('', () => {
+        const rows = [...document.querySelectorAll('.bookmark-jump')];
+        const index = rows.indexOf(jump);
+        state.bookmarks = state.bookmarks.filter(item => item.id !== bookmark.id);
+        save();
+        render();
+        const left = document.querySelectorAll('.bookmark-jump');
+        (left[Math.min(index, left.length - 1)] ?? $('#app-back'))?.focus();
+      }, 'outline episode-icon');
+      remove.append(icon('close'));
+      remove.title = 'Delete bookmark';
+      remove.setAttribute('aria-label', 'Delete bookmark at ' + time(bookmark.position));
+      row.append(jump, remove);
+      section.append(row);
+    }
+    page.append(section);
+  }
+  return page;
 }
 
 function setDefaultRate(rate) {
@@ -1230,7 +1289,7 @@ function render() {
   const page = state.page;
   $('#app-back').hidden = !history.state?.onionPod?.depth || page === 'show' || page === 'category';
   const parent = page === 'show' ? state.returnPage : page;
-  const activeTab = parent === 'category' ? 'categories' : parent === 'favorites' ? 'library' : parent;
+  const activeTab = parent === 'category' ? 'categories' : parent === 'favorites' || parent === 'bookmarks' ? 'library' : parent;
   for (const tab of document.querySelectorAll('[data-page]')) {
     const selected = tab.dataset.page === activeTab;
     if (selected) tab.setAttribute('aria-current', 'page');
@@ -1405,11 +1464,14 @@ function render() {
   } else if (page === 'library') {
     const heading = el('div', 'library-heading');
     const actions = el('div', 'library-actions');
-    actions.append(button('Favorites', () => navigate({ page: 'favorites' })));
+    actions.append(button('Favorites', () => navigate({ page: 'favorites' })),
+      button('Bookmarks', () => navigate({ page: 'bookmarks' })));
     heading.append(el('h1', '', 'Your library'), actions);
     content.append(heading, state.follows.length ? grid(state.follows) : el('p', 'empty', 'Follow a podcast to find it here.'));
   } else if (page === 'settings') {
     content.append(el('h1', '', 'Settings'), settingsPage());
+  } else if (page === 'bookmarks') {
+    content.append(el('h1', '', 'Bookmarks'), bookmarksPage());
   } else {
     const title = el('h1', '', { favorites: 'Favorites', inbox: 'New Episodes', queue: 'Up next', downloads: 'Downloads' }[page]);
     const waiting = page === 'inbox' ? inboxNewestFirst(visibleInbox()) : [];
@@ -1841,6 +1903,7 @@ function player() {
   $('#toggle').setAttribute('aria-label', playing ? 'Pause' : 'Play');
   $('#toggle').disabled = !current;
   $('#rewind').disabled = $('#forward').disabled = $('#seek').disabled = !duration;
+  $('#bookmark').disabled = !current || !duration;
   $('#elapsed').textContent = time(position);
   $('#duration').textContent = time(duration);
   $('#seek').max = Math.floor(duration) || 0;
@@ -1863,7 +1926,7 @@ function player() {
   paintContinueRemove();
 }
 
-async function start(episode, fromQueue = false) {
+async function start(episode, fromQueue = false, startAt) {
   if (busy) return false;
   busy = true;
   try {
@@ -1883,7 +1946,9 @@ async function start(episode, fromQueue = false) {
       checkpoint(true);
       if (native) {
         await initializeNativeQueue();
-        applyNativeQueue(await android('load', { ...episodeWithResume(episode), rate: rateFor(episode.feed) }));
+        applyNativeQueue(await android('load', {
+          ...episodeWithResume(episode), rate: rateFor(episode.feed), ...(startAt === undefined ? {} : { startAt })
+        }));
         state.current = episode;
         activeKey = episode.key;
       } else {
@@ -1891,9 +1956,9 @@ async function start(episode, fromQueue = false) {
         activeKey = episode.key;
         audio.src = episode.audio;
         audio.playbackRate = rateFor(episode.feed);
-        let resume = state.progress[episode.key] ?? 0;
+        let resume = startAt ?? state.progress[episode.key] ?? 0;
         // Starting from the beginning skips the intro chosen for this podcast.
-        if (resume < 1) resume = Math.max(resume, introFor(episode.feed));
+        if (resume < 1 && startAt === undefined) resume = Math.max(resume, introFor(episode.feed));
         observedPositions.set(episode.key, resume);
         if (resume > 0) audio.currentTime = resume;
         if ('mediaSession' in navigator && 'MediaMetadata' in window) {
@@ -1905,7 +1970,8 @@ async function start(episode, fromQueue = false) {
       }
       endedKey = '';
       duration = 0;
-      position = state.progress[episode.key] ?? 0;
+      position = startAt ?? state.progress[episode.key] ?? 0;
+      if (startAt !== undefined) state.progress[episode.key] = Math.max(1, startAt);
       $('#rate').value = rateFor(episode.feed);
       save(); render(); player();
       if (audio) await audio.play();
@@ -2062,6 +2128,7 @@ $('#feed-form').onsubmit = event => {
   if (!httpsUrl(input.value)) { notice('Enter a valid HTTPS feed URL.'); return; }
   $('#feed-dialog').close(); openFeed(input.value); input.value = '';
 };
+$('#bookmark').onclick = bookmarkCurrent;
 $('#toggle').onclick = () => { if (state.current) start(state.current); };
 $('#rewind').onclick = () => seek(position - state.settings.skipBack);
 $('#forward').onclick = () => seek(position + state.settings.skipForward);
