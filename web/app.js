@@ -642,7 +642,7 @@ function bookmarksPage() {
   for (const group of groupBookmarks(state.bookmarks)) {
     const section = el('section', 'bookmark-group');
     const header = el('header');
-    const names = el('div');
+    const names = el('div', 'bookmark-names');
     names.append(el('strong', '', group.episode.title), el('small', '', group.episode.show));
     header.dataset.glide = 'episode:' + group.episode.key;
     const clear = armedButton('Delete all', 'Confirm', async () => {
