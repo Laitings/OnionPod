@@ -707,7 +707,7 @@ async function setShowAlerts(feed, on) {
   } catch (error) { notice(error.message); }
 }
 
-function showPlayback(feed, following) {
+function showPlayback(feed) {
   const panel = el('div', 'show-playback');
   const choose = (label, options, current, change) => {
     const wrapper = el('label', '', label);
@@ -730,10 +730,6 @@ function showPlayback(feed, following) {
   choose('Skip intro', [['0', 'Off'], ['15', '15 s'], ['30', '30 s'], ['45', '45 s'], ['60', '1 min'],
     ['90', '1.5 min'], ['120', '2 min'], ['180', '3 min']], String(introFor(feed)),
   value => changeShowSetting(feed, 'intro', Number(value) || undefined));
-  if (native && following) {
-    choose('New episode alerts', [['', 'Off'], ['on', 'On']], state.showSettings[feed]?.notify ? 'on' : '',
-      value => setShowAlerts(feed, Boolean(value)));
-  }
   return panel;
 }
 
@@ -1342,10 +1338,30 @@ function render() {
     copy.append(el('h1', '', show.title), el('p', 'meta', show.author || 'Podcast'));
     const timing = releaseInfo(show.releaseTiming);
     if (timing) copy.append(timing);
-    copy.append(button(following ? 'Unfollow' : 'Follow podcast', () => {
+    const actions = el('div', 'show-actions');
+    const follow = button('', () => {
       toggleFollow(show);
       render();
-    }, following ? 'outline' : 'primary'));
+    }, 'outline episode-icon');
+    paintFollowButton(follow, show.title, following);
+    follow.setAttribute('aria-label', follow.title);
+    actions.append(follow);
+    if (native && following) {
+      const alerts = button('', async () => {
+        await setShowAlerts(show.url, !state.showSettings[show.url]?.notify);
+        paintAlerts();
+      }, 'outline episode-icon show-alerts');
+      const paintAlerts = () => {
+        const on = Boolean(state.showSettings[show.url]?.notify);
+        alerts.replaceChildren(icon('bell'));
+        alerts.title = on ? 'Turn off new episode alerts' : 'Turn on new episode alerts';
+        alerts.setAttribute('aria-label', alerts.title);
+        alerts.setAttribute('aria-pressed', String(on));
+      };
+      paintAlerts();
+      actions.append(alerts);
+    }
+    copy.append(actions);
     intro.append(artwork(show), copy);
     content.append(intro);
     if (show.description) {
@@ -1372,7 +1388,7 @@ function render() {
       about.append(heading, text);
       content.append(about);
     }
-    content.append(showPlayback(show.url, following));
+    content.append(showPlayback(show.url));
     const heard = show.episodes.filter(episode => isListened(episode.key)).length;
     const header = el('div', 'section-head episodes-head');
     const count = heard ? show.episodes.length + ' · ' + heard + ' listened' : String(show.episodes.length);
