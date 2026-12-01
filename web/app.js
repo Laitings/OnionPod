@@ -1289,7 +1289,7 @@ function render() {
   const page = state.page;
   $('#app-back').hidden = !history.state?.onionPod?.depth || page === 'show' || page === 'category';
   const parent = page === 'show' ? state.returnPage : page;
-  const activeTab = parent === 'category' ? 'categories' : parent === 'favorites' || parent === 'bookmarks' ? 'library' : parent;
+  const activeTab = parent === 'category' ? 'categories' : parent === 'favorites' ? 'library' : parent;
   for (const tab of document.querySelectorAll('[data-page]')) {
     const selected = tab.dataset.page === activeTab;
     if (selected) tab.setAttribute('aria-current', 'page');
@@ -1464,8 +1464,7 @@ function render() {
   } else if (page === 'library') {
     const heading = el('div', 'library-heading');
     const actions = el('div', 'library-actions');
-    actions.append(button('Favorites', () => navigate({ page: 'favorites' })),
-      button('Bookmarks', () => navigate({ page: 'bookmarks' })));
+    actions.append(button('Favorites', () => navigate({ page: 'favorites' })));
     heading.append(el('h1', '', 'Your library'), actions);
     content.append(heading, state.follows.length ? grid(state.follows) : el('p', 'empty', 'Follow a podcast to find it here.'));
   } else if (page === 'settings') {
