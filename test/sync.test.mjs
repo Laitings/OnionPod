@@ -173,3 +173,20 @@ test('existing progress survives migration and resume metadata survives older cl
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+test('bookmarks are shared by id, and a deletion beats an earlier copy', () => {
+  const store = new SyncStore(':memory:');
+  try {
+    const record = { position: 754, created: 1000, episode: { key: episode, feed, audio: 'https://example.com/episode.mp3', title: 'First', show: 'Show' } };
+    const send = change => store.exchange(0, validateExchange({ cursor: 0, changes: [change] }).changes).accepted[0];
+    const added = { type: 'bookmark', key: 'a1b2-c3', value: { ...record, episode: { ...record.episode, artwork: '', date: '' } }, at: 1000 };
+    assert.equal(send(added).value.position, 754);
+    const removed = { type: 'bookmark', key: 'a1b2-c3', value: null, at: Date.now() };
+    assert.deepEqual(send(removed), removed);
+    assert.deepEqual(send(added), removed);
+    for (const bad of [{ ...added, key: 'has space' }, { ...added, value: { ...record, position: -1 } },
+      { ...added, value: { ...record, episode: { title: 'no key' } } }, { ...added, value: { ...record, created: 'x' } }]) {
+      assert.throws(() => validateExchange({ cursor: 0, changes: [bad] }));
+    }
+  } finally { store.close(); }
+});

@@ -570,3 +570,17 @@ export function groupBookmarks(bookmarks) {
   for (const group of groups.values()) group.bookmarks.sort((a, b) => a.position - b.position);
   return [...groups.values()];
 }
+
+// A bookmark as it travels between devices: null means it was deleted. Returns undefined when it is not valid.
+export function bookmarkRecord(id, value) {
+  if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id)) return undefined;
+  if (value === null) return null;
+  const episode = resumeEpisode(value?.episode);
+  const position = Math.floor(Number(value?.position));
+  const created = Number(value?.created);
+  if (!episode || !(position >= 0 && position <= 100 * 3600) || !Number.isSafeInteger(created) || created < 0) return undefined;
+  return { position, created, episode };
+}
+
+export const bookmarkFromRecord = (id, record) => ({ id, position: record.position, at: record.created, episode: record.episode });
+export const bookmarkToRecord = bookmark => ({ position: bookmark.position, created: bookmark.at, episode: bookmark.episode });

@@ -1,4 +1,4 @@
-import { episodeFeed, httpsUrl, inboxEpisode, queueItems, resumeEpisode } from './model.js';
+import { bookmarkRecord, bookmarkToRecord, episodeFeed, httpsUrl, inboxEpisode, queueItems, resumeEpisode } from './model.js';
 
 const recordId = ({ type, key }) => JSON.stringify([type, key]);
 
@@ -9,6 +9,7 @@ function recordValue(type, key, value) {
     if (value === null) return episodeFeed(key) ? null : undefined;
     return inboxEpisode(value, key) ?? undefined;
   }
+  if (type === 'bookmark') return bookmarkRecord(key, value);
   if (type === 'dismiss') return episodeFeed(key) && value === true ? true : undefined;
   if (type === 'progress') {
     return episodeFeed(key) && Number.isFinite(value) && value >= 0 && value <= 604800 ? value : undefined;
@@ -25,7 +26,7 @@ export function createSync({ saved, call, persist, local, collect, apply, paint 
     cursor: saved?.cursor ?? 0, initialized: Boolean(saved?.initialized),
     signedIn: Boolean(saved?.signedIn), pending: saved?.pending ?? {}, progressAt: saved?.progressAt ?? {},
     dismissedAt: saved?.dismissedAt ?? {},
-    queueAt: saved?.queueAt ?? 0, inboxShared: Boolean(saved?.inboxShared)
+    queueAt: saved?.queueAt ?? 0, inboxShared: Boolean(saved?.inboxShared), bookmarksShared: Boolean(saved?.bookmarksShared)
   };
   let enabled = null;
   let relayRequiresLogin = null;
@@ -148,6 +149,11 @@ export function createSync({ saved, call, persist, local, collect, apply, paint 
       if (!data.inboxShared) {
         for (const episode of local().inbox ?? []) store('inbox', episode.key, episode, 0);
         data.inboxShared = true;
+        persist();
+      }
+      if (!data.bookmarksShared) {
+        for (const bookmark of local().bookmarks ?? []) store('bookmark', bookmark.id, bookmarkToRecord(bookmark), bookmark.at);
+        data.bookmarksShared = true;
         persist();
       }
       let receivedQueue = false;

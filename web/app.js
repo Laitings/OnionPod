@@ -1,4 +1,4 @@
-import { catalog, categories, podcastCategory, directoryShows, chartIds, rankedShows, mergeShows, unfollowedShows, showTerms, searchKeywords, rankSimilar, httpsUrl, parseFeed, readArtwork, readFeedEpisodes, episodeInboxUpdate, inboxNewestFirst, enqueue, episodeFeed, recentProgress, savedPosition, filterEpisodes, queueItems, resumeEpisode, time, durationLabel, readSettings, settingChoices, readBookmarks, addBookmark, groupBookmarks } from './model.js';
+import { catalog, categories, podcastCategory, directoryShows, chartIds, rankedShows, mergeShows, unfollowedShows, showTerms, searchKeywords, rankSimilar, httpsUrl, parseFeed, readArtwork, readFeedEpisodes, episodeInboxUpdate, inboxNewestFirst, enqueue, episodeFeed, recentProgress, savedPosition, filterEpisodes, queueItems, resumeEpisode, time, durationLabel, readSettings, settingChoices, readBookmarks, addBookmark, groupBookmarks, bookmarkFromRecord, bookmarkToRecord, bookmarkLimit } from './model.js';
 import { createSync } from './sync.js';
 
 const $ = selector => document.querySelector(selector);
@@ -78,7 +78,7 @@ const sync = createSync({
   saved: saved.syncState,
   call: syncRequest,
   persist: save,
-  local: () => ({ follows: state.follows, progress: state.progress, episodeDetails: state.episodeDetails, queue: queueItems(state.queue), inbox: state.inbox }),
+  local: () => ({ follows: state.follows, progress: state.progress, episodeDetails: state.episodeDetails, queue: queueItems(state.queue), inbox: state.inbox, bookmarks: state.bookmarks }),
   collect: native ? async ingest => {
     // The playback service can change the queue while the app is closed.
     await initializeNativeQueue();
@@ -205,8 +205,18 @@ function applySync(changes) {
   let libraryChanged = false;
   let progressChanged = false;
   let inboxChanged = false;
+  let bookmarksChanged = false;
   for (const { type, key, value, at, episode } of changes) {
-    if (type === 'inbox') {
+    if (type === 'bookmark') {
+      const present = state.bookmarks.some(item => item.id === key);
+      if (value === null && present) {
+        state.bookmarks = state.bookmarks.filter(item => item.id !== key);
+        bookmarksChanged = true;
+      } else if (value && !present) {
+        state.bookmarks = [bookmarkFromRecord(key, value), ...state.bookmarks].slice(0, bookmarkLimit);
+        bookmarksChanged = true;
+      }
+    } else if (type === 'inbox') {
       const present = state.inbox.some(item => item.key === key);
       if (value === null && present) {
         state.inbox = state.inbox.filter(item => item.key !== key);
@@ -243,6 +253,7 @@ function applySync(changes) {
   }
   if (libraryChanged || (progressChanged && !playing && ['show', 'queue', 'downloads', 'favorites'].includes(state.page))) render();
   else if (inboxChanged && state.page === 'inbox') render();
+  if (bookmarksChanged && state.page === 'bookmarks') render();
   if (inboxChanged) paintInboxCount();
   if (state.page === 'discover') paintContinueListening();
   if (libraryChanged) refreshFollowedFeeds();
@@ -586,6 +597,7 @@ function bookmarkCurrent() {
     return;
   }
   state.bookmarks = next;
+  sync.record('bookmark', id, bookmarkToRecord(next[0]), true);
   if (save()) notice('Bookmarked at ' + time(moment) + '.');
   if (state.page === 'bookmarks') render();
 }
@@ -607,6 +619,7 @@ function slideOut(row, delay = 0) {
 function removeBookmarks(ids) {
   const before = new Map([...document.querySelectorAll('[data-glide]')].map(item => [item.dataset.glide, item.getBoundingClientRect()]));
   state.bookmarks = state.bookmarks.filter(item => !ids.has(item.id));
+  for (const id of ids) sync.record('bookmark', id, null, true);
   save();
   render();
   if (!reducedMotion.matches) {

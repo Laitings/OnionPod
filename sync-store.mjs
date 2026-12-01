@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
-import { episodeFeed, httpsUrl, inboxEpisode, queueItems, queueLimit, resumeEpisode } from './web/model.js';
+import { bookmarkRecord, episodeFeed, httpsUrl, inboxEpisode, queueItems, queueLimit, resumeEpisode } from './web/model.js';
 
 const derive = promisify(scrypt);
 const sessionAge = 90 * 24 * 60 * 60;
@@ -146,6 +146,10 @@ export function validateExchange(body) {
       if (value === null) return { type, key, value, at };
       const item = inboxEpisode(value, key);
       if (item) return { type, key, value: item, at };
+    }
+    if (type === 'bookmark') {
+      const record = bookmarkRecord(key, value);
+      if (record !== undefined) return { type, key, value: record, at };
     }
     if (type === 'dismiss' && value === true && episodeFeed(key)) return { type, key, value, at };
     if (type === 'follow' && key.length <= 2048 && httpsUrl(key) === key) {
