@@ -45,7 +45,7 @@ Each podcast page sets its own **speed** and **intro skip**, saved per device. C
 
 Podcast pages can **search** episode titles and notes and switch between **newest** and **oldest first**.
 
-On Android, **Library → Notify me** turns on notifications for new episodes from followed shows. A system job checks about every four hours when there is a network, so alerts are not immediate, and Android may delay them further to save battery.
+On Android, **New episode alerts** on a followed podcast's page turns on notifications for that podcast only; the switch in Settings turns all alerts on or off. A system job checks about every four hours when there is a network, so alerts are not immediate, and Android may delay them further to save battery.
 
 **Inbox** shows new episodes from followed podcasts, newest first, and its tab shows how many are waiting. The first feed check establishes a baseline. Play or dismiss an episode to clear it, or use **Delete all** to empty the inbox. With sync signed in, the web and Android share one inbox. The server must run this version before devices with it can sync. Opening the podcast clears its badge and keeps the episode in the inbox.
 
