@@ -127,11 +127,15 @@ function android(action, data = {}) {
   });
 }
 
+// On Android only podcasts with new episode alerts switched on fill the inbox.
+// The web has no alert switch, so every followed podcast does.
+const inboxFeed = feed => !native || Boolean(state.showSettings[feed]?.notify);
+
 // Released episodes of followed shows. Synced entries can arrive before their follow does.
 function visibleInbox() {
   const now = Date.now();
   const followed = new Set(state.follows.map(show => show.url));
-  return state.inbox.filter(episode => followed.has(episode.feed) && !(Date.parse(episode.date) > now));
+  return state.inbox.filter(episode => followed.has(episode.feed) && inboxFeed(episode.feed) && !(Date.parse(episode.date) > now));
 }
 
 function paintInboxCount() {
@@ -1425,7 +1429,7 @@ function render() {
       heading.append(el('h2', '', category.queries ? 'Popular podcasts' : 'Top podcasts'),
         el('small', '', category.queries ? 'Apple Podcasts · Topic' : 'Apple Podcasts · US'));
       const cached = chartCache.get(category.id);
-      const shows = cached ? (cached.ids ? cached.shows : cached.shows.slice(0, cached.visible)) : [];
+      const shows = unfollowedShows(cached ? (cached.ids ? cached.shows : cached.shows.slice(0, cached.visible)) : [], state.follows, Infinity);
       const hasMore = cached ? (cached.ids ? cached.loaded < cached.ids.length : cached.visible < cached.shows.length) : false;
       content.append(heading, shows.length ? grid(shows) : el('p', 'empty', 'No public HTTPS feeds are available in this category right now.'));
       if (hasMore) {
@@ -1568,7 +1572,7 @@ function paintExplore() {
   for (const panel of region.querySelectorAll('[data-artwork-feed]')) coverObserver.unobserve(panel);
   const hasChart = explore.shows.length > 0;
   $('#explore-source').textContent = hasChart ? 'Popular in the U.S. · Apple Podcasts' : 'Featured picks';
-  region.replaceChildren(grid(hasChart ? explore.shows : catalog));
+  region.replaceChildren(grid(unfollowedShows(hasChart ? explore.shows : catalog, state.follows, 16)));
   updateEpisodeBadges();
 }
 
@@ -1700,7 +1704,7 @@ async function refreshExplore() {
       (!native && relayRequiresLogin !== false && !sync.data.signedIn)) return;
   exploreJob = true;
   try {
-    const shows = (await chartShows()).slice(0, 16);
+    const shows = await chartShows();
     if (!shows.length) throw new Error('The chart did not include public feeds.');
     explore = { shows, refreshedAt: Date.now() };
     try { localStorage.setItem(exploreKey, JSON.stringify(explore)); } catch { /* Fresh results remain available in memory. */ }
@@ -1717,6 +1721,8 @@ function observeFollowedEpisodes(url, episodes, opened = false) {
   const { activity, added } = episodeInboxUpdate(previous, episodes, opened);
   state.episodeActivity[url] = activity;
   const discoveredAt = Date.now();
+  // Episodes stay known either way, so switching alerts on later does not flood the inbox.
+  if (!inboxFeed(url)) return activity !== previous;
   for (const episode of added) {
     if (state.progress[episode.key] > 0 || (playing && activeKey === episode.key)) continue;
     if (state.inbox.some(item => item.key === episode.key)) continue;
