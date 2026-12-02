@@ -13,7 +13,7 @@ const state = {
   episodeActivity: saved.episodeActivity ?? {},
   inbox: saved.inbox ?? [],
   favorites: saved.favorites ?? [],
-  hideListened: Boolean(saved.hideListened),
+  hideListened: Boolean(saved.hideListened), inboxAll: Boolean(saved.inboxAll),
   hideAbout: Boolean(saved.hideAbout),
   showSettings: saved.showSettings ?? {}, oldestFirst: Boolean(saved.oldestFirst), episodeQuery: '',
   downloads: saved.downloads ?? [], current: saved.current ?? null, rate: saved.rate ?? 1,
@@ -127,9 +127,9 @@ function android(action, data = {}) {
   });
 }
 
-// On Android only podcasts with new episode alerts switched on fill the inbox.
-// The web has no alert switch, so every followed podcast does.
-const inboxFeed = feed => !native || Boolean(state.showSettings[feed]?.notify);
+// On Android only podcasts with new episode alerts switched on fill the inbox, unless the inbox
+// is set to take every followed podcast. The web has no alert switch, so every followed podcast does.
+const inboxFeed = feed => !native || state.inboxAll || Boolean(state.showSettings[feed]?.notify);
 
 // Released episodes of followed shows. Synced entries can arrive before their follow does.
 function visibleInbox() {
@@ -144,12 +144,12 @@ function paintInboxCount() {
 }
 
 function save() {
-  const { follows, queue, progress, current, rate, volume, muted, downloads, episodeActivity, episodeDetails, nativeProgressAt, inbox, favorites, hideListened, hideAbout, showSettings, oldestFirst, settings, bookmarks } = state;
+  const { follows, queue, progress, current, rate, volume, muted, downloads, episodeActivity, episodeDetails, nativeProgressAt, inbox, favorites, hideListened, inboxAll, hideAbout, showSettings, oldestFirst, settings, bookmarks } = state;
   publishQueue();
   shareFollows();
   paintInboxCount();
   try {
-    localStorage.setItem(key, JSON.stringify({ follows, queue, progress, current, rate, volume, muted, downloads, episodeActivity, episodeDetails, nativeProgressAt, inbox, favorites, hideListened, hideAbout, showSettings, oldestFirst, settings, bookmarks, syncState: sync.data }));
+    localStorage.setItem(key, JSON.stringify({ follows, queue, progress, current, rate, volume, muted, downloads, episodeActivity, episodeDetails, nativeProgressAt, inbox, favorites, hideListened, inboxAll, hideAbout, showSettings, oldestFirst, settings, bookmarks, syncState: sync.data }));
     return true;
   } catch {
     notice('OnionPod could not save changes on this device.');
@@ -1086,6 +1086,21 @@ async function clearInbox(control) {
 }
 
 // The first press arms the button, so one stray tap cannot empty the inbox.
+// Whether podcasts without new episode alerts also add their new episodes to the inbox.
+function inboxSourceButton() {
+  const control = button(state.inboxAll ? 'Podcasts without alerts: On' : 'Podcasts without alerts: Off', () => {
+    state.inboxAll = !state.inboxAll;
+    save();
+    render();
+    $('#inbox-source').focus();
+  });
+  control.id = 'inbox-source';
+  control.setAttribute('aria-pressed', String(state.inboxAll));
+  control.title = state.inboxAll ? 'New episodes from every followed podcast arrive here.'
+    : 'Only podcasts with new episode alerts on add their new episodes here.';
+  return control;
+}
+
 function clearInboxButton() {
   let timer;
   const control = button('Delete all', () => {
@@ -1529,9 +1544,12 @@ function render() {
   } else {
     const title = el('h1', '', { favorites: 'Favorites', inbox: 'New Episodes', queue: 'Up next', downloads: 'Downloads' }[page]);
     const waiting = page === 'inbox' ? inboxNewestFirst(visibleInbox()) : [];
-    if (waiting.length) {
+    if (page === 'inbox' && (native || waiting.length)) {
       const heading = el('div', 'library-heading');
-      heading.append(title, clearInboxButton());
+      const actions = el('div', 'library-actions');
+      if (native) actions.append(inboxSourceButton());
+      if (waiting.length) actions.append(clearInboxButton());
+      heading.append(title, actions);
       content.append(heading);
     } else content.append(title);
     if (page === 'favorites') insertList(content, state.favorites, 'favorites');
